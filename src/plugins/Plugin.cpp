@@ -1620,6 +1620,51 @@ void Plugin::buildShapes()
     renderer_afterBuildingShapes();
 }
 
+std::vector<ShapeData2D> Plugin::renderer_composition()
+{
+    return std::vector<ShapeData2D>();
+}
+
+std::vector<ShapeData2D> Plugin::renderer_topScreen_2DShapes()
+{
+    return std::vector<ShapeData2D>();
+}
+
+std::vector<ShapeData3D> Plugin::renderer_topScreen_3DShapes()
+{
+    return std::vector<ShapeData3D>();
+}
+
+std::string Plugin::uiFilePath(bool emptyIfFileNotFound) {
+    std::string filename = "game_scene_" + std::to_string(GameScene) + ".svg";
+    std::filesystem::path _assetsFolderPath = gameAssetsFolderPath();
+    std::filesystem::path fullPath = _assetsFolderPath / "ui" / filename;
+    if (!emptyIfFileNotFound || std::filesystem::exists(fullPath)) {
+        return fullPath.u8string();
+    }
+
+    return "";
+}
+
+pugi::xml_document* Plugin::uiFile() {
+    std::string path = uiFilePath(false);
+
+    auto cache = uiFilesCache.find(path);
+    if (cache == uiFilesCache.end()) {
+        cache = uiFilesCache.try_emplace(path).first;
+        if (std::filesystem::exists(std::filesystem::u8path(path))) {
+            pugi::xml_parse_result result = cache->second.load_file(std::filesystem::u8path(path).c_str());
+            if (!result) {
+                errorLog("UI file %s could not be parsed: %s", path.c_str(), result.description());
+                cache->second.reset();
+            }
+        }
+    }
+
+    // There is no file, but we shouldn't retry loading it everytime
+    return cache->second.first_child() ? &cache->second : nullptr;
+}
+
 void Plugin::errorLog(const char* format, ...) {
     va_list args;
     va_start(args, format);

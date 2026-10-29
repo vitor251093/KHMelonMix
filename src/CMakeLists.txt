@@ -73,6 +73,10 @@ add_library(core STATIC
     fatfs/ffunicode.c
     fatfs/ffconf.h
 
+    pugixml/pugixml.cpp
+    pugixml/pugixml.hpp
+    pugixml/pugiconfig.hpp
+
     plugins/AudioUtils.cpp
     plugins/Plugin.cpp
     plugins/PluginMenuStrings.cpp

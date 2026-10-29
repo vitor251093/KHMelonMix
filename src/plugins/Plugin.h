@@ -34,6 +34,8 @@
 #include "./PluginMenuStrings.h"
 #include "./PluginShapes.h"
 
+#include "../pugixml/pugixml.hpp"
+
 #include "localization/handler.h"
 
 namespace Plugins
@@ -200,10 +202,10 @@ public:
     virtual bool gpuOpenGL_applyChangesToPolygon(int resolutionScale, s32 scaledPositions[10][2], melonDS::Polygon* polygon);
 
     void buildShapes();
-    virtual void renderer_beforeBuildingShapes() { };
-    virtual std::vector<ShapeData2D> renderer_composition() { return std::vector<ShapeData2D>(); };
-    virtual std::vector<ShapeData2D> renderer_topScreen_2DShapes() { return std::vector<ShapeData2D>(); };
-    virtual std::vector<ShapeData3D> renderer_topScreen_3DShapes() { return std::vector<ShapeData3D>(); };
+    virtual void renderer_beforeBuildingShapes() { }
+    virtual std::vector<ShapeData2D> renderer_composition();
+    virtual std::vector<ShapeData2D> renderer_topScreen_2DShapes();
+    virtual std::vector<ShapeData3D> renderer_topScreen_3DShapes();
     virtual void renderer_afterBuildingShapes() { };
     virtual int renderer_gameSceneState() { return 0; };
     virtual int renderer_screenLayout() { return 0; };
@@ -211,6 +213,9 @@ public:
     virtual float renderer_forcedAspectRatio() {return AspectRatio;};
     virtual bool renderer_showOriginalUI() { return true; };
     virtual ThemeColor defaultThemeColor() { return {60, 60, 60}; };
+
+    std::string uiFilePath(bool emptyIfFileNotFound);
+    pugi::xml_document* uiFile();
 
     bool togglePause();
 
@@ -513,6 +518,7 @@ protected:
     bool _LastTouchScreenMovementWasByPlugin = false;
 
     std::map<std::string, TextureEntry> texturesIndex;
+    std::map<std::string, pugi::xml_document> uiFilesCache;
 
     int _APressCount = 0;
     int _StartPressCount = 0;
