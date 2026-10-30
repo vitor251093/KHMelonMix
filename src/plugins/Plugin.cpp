@@ -1491,7 +1491,7 @@ bool Plugin::_superShouldRenderFrame()
 bool Plugin::setGameScene(int newGameScene)
 {
     bool updated = false;
-    if (GameScene != newGameScene) 
+    if (GameScene != newGameScene)
     {
         updated = true;
 
@@ -1620,6 +1620,33 @@ void Plugin::buildShapes()
     renderer_afterBuildingShapes();
 }
 
+static int svgImageMirror(pugi::xml_node image)
+{
+    const char* scale = strstr(image.attribute("transform").as_string(), "scale(");
+    if (scale == nullptr) {
+        return mirror_None;
+    }
+
+    float scaleX = 1, scaleY = 1;
+    if (sscanf(scale, "scale(%f%*[ ,]%f", &scaleX, &scaleY) == 1) {
+        scaleY = scaleX;
+    }
+
+    return (scaleX < 0 ? mirror_X : mirror_None) | (scaleY < 0 ? mirror_Y : mirror_None);
+}
+
+static int svgImageRotation(pugi::xml_node image)
+{
+    const char* rotate = strstr(image.attribute("transform").as_string(), "rotate(");
+    float angle = 0;
+    if (rotate == nullptr || sscanf(rotate, "rotate(%f", &angle) != 1) {
+        return 0;
+    }
+
+    angle = fmodf(angle + 360, 360);
+    return angle == 90 ? 90 : (angle == 270 ? -90 : 0);
+}
+
 std::vector<ShapeData2D> Plugin::renderer_composition()
 {
     auto shapes = std::vector<ShapeData2D>();
@@ -1642,6 +1669,12 @@ std::vector<ShapeData2D> Plugin::renderer_composition()
             continue;
 
         pugi::xml_node image = svg.child("image") ? svg.child("image") : svg.child("g").child("image");
+
+        // Shapes that are meant to be a repeated background are an <image> inside a <pattern> inside a <defs>
+        pugi::xml_node patternImage = svg.child("defs").child("pattern").child("image");
+        bool repeatAsBackground = !image && patternImage;
+        if (repeatAsBackground) image = patternImage;
+
         if (std::string(image.attribute("href").as_string()) != "bottom-screen-2d.png") {
             continue;
         }
@@ -1683,18 +1716,24 @@ std::vector<ShapeData2D> Plugin::renderer_composition()
 
         float opacity = svg.attribute("opacity").as_float(1.0);
 
-        shapes.push_back(ShapeBuilder2D::square()
+        int rotation = svgImageRotation(image);
+        float sourceWidth  = (rotation != 0 ? height : width) / scaleX;
+        float sourceHeight = (rotation != 0 ? width : height) / scaleY;
+
+        ShapeBuilder2D shape = ShapeBuilder2D::square();
+        if (rotation == -90) shape.rotateToTheLeft();
+        if (rotation == 90)  shape.rotateToTheRight();
+        if (repeatAsBackground) shape.repeatAsBackground();
+
+        shapes.push_back(shape
                 .fromBottomScreen()
                 .fromPosition(sourceX, sourceY)
-                .withSize(width / scaleX, height / scaleY)
+                .withSize(sourceWidth, sourceHeight)
                 .placeAtCorner(corner)
                 .withMargin(marginLeft, marginTop, marginRight, marginBottom)
                 // TODO: fadeBorderSize
                 // TODO: invertGrayScaleColors
-                // TODO: repeatAsBackground
-                // TODO: rotateToTheLeft
-                // TODO: rotateToTheRight
-                // TODO: mirror
+                .mirror(svgImageMirror(image))
                 // TODO: cropSquareCorners
                 // TODO: squareBorderRadius
                 // TODO: colorToAlpha
@@ -1726,6 +1765,11 @@ std::vector<ShapeData2D> Plugin::renderer_topScreen_2DShapes()
             continue;
 
         pugi::xml_node image = svg.child("image") ? svg.child("image") : svg.child("g").child("image");
+
+        // Shapes that are meant to be a repeated background are an <image> inside a <pattern> inside a <defs>
+        pugi::xml_node patternImage = svg.child("defs").child("pattern").child("image");
+        bool repeatAsBackground = !image && patternImage;
+        if (repeatAsBackground) image = patternImage;
         if (std::string(image.attribute("href").as_string()) != "top-screen-2d.png") {
             continue;
         }
@@ -1767,17 +1811,23 @@ std::vector<ShapeData2D> Plugin::renderer_topScreen_2DShapes()
 
         float opacity = svg.attribute("opacity").as_float(1.0);
 
-        shapes.push_back(ShapeBuilder2D::square()
+        int rotation = svgImageRotation(image);
+        float sourceWidth  = (rotation != 0 ? height : width) / scaleX;
+        float sourceHeight = (rotation != 0 ? width : height) / scaleY;
+
+        ShapeBuilder2D shape = ShapeBuilder2D::square();
+        if (rotation == -90) shape.rotateToTheLeft();
+        if (rotation == 90)  shape.rotateToTheRight();
+        if (repeatAsBackground) shape.repeatAsBackground();
+
+        shapes.push_back(shape
                 .fromPosition(sourceX, sourceY)
-                .withSize(width / scaleX, height / scaleY)
+                .withSize(sourceWidth, sourceHeight)
                 .placeAtCorner(corner)
                 .withMargin(marginLeft, marginTop, marginRight, marginBottom)
                 // TODO: fadeBorderSize
                 // TODO: invertGrayScaleColors
-                // TODO: repeatAsBackground
-                // TODO: rotateToTheLeft
-                // TODO: rotateToTheRight
-                // TODO: mirror
+                .mirror(svgImageMirror(image))
                 // TODO: cropSquareCorners
                 // TODO: squareBorderRadius
                 // TODO: colorToAlpha
