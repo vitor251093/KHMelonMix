@@ -1647,6 +1647,67 @@ static int svgImageRotation(pugi::xml_node image)
     return angle == 90 ? 90 : (angle == 270 ? -90 : 0);
 }
 
+static void svgImageBorderRadius(pugi::xml_node image, float scale, ShapeBuilder2D& shape)
+{
+    float roundVals[4];
+    int count = sscanf(image.parent().attribute("data-border-radius").as_string(), " %fpx %fpx %fpx %fpx", &roundVals[0], &roundVals[1], &roundVals[2], &roundVals[3]);
+    if (count < 1) {
+        return;
+    }
+
+    float topLeft = roundVals[0];
+    float topRight = count > 1 ? roundVals[1] : roundVals[0];
+    float bottomRight = count > 2 ? roundVals[2] : roundVals[0];
+    float bottomLeft = count > 3 ? roundVals[3] : topRight;
+    shape.squareBorderRadius(topLeft / scale, topRight / scale, bottomLeft / scale, bottomRight / scale);
+}
+
+static void svgFadeBorderSize(pugi::xml_node svg, ShapeBuilder2D& shape)
+{
+    float fade[4] = {0, 0, 0, 0};
+    for (pugi::xml_node gradient : svg.child("defs").children("linearGradient")) {
+        float dx = gradient.attribute("x2").as_float() - gradient.attribute("x1").as_float();
+        float dy = gradient.attribute("y2").as_float() - gradient.attribute("y1").as_float();
+        if (dx > 0) fade[0] = dx;
+        if (dy > 0) fade[1] = dy;
+        if (dx < 0) fade[2] = -dx;
+        if (dy < 0) fade[3] = -dy;
+    }
+
+    if (fade[0] > 0 || fade[1] > 0 || fade[2] > 0 || fade[3] > 0) {
+        shape.fadeBorderSize(fade[0], fade[1], fade[2], fade[3]);
+    }
+}
+
+static void svgImageSingleColorToAlpha(pugi::xml_node image, ShapeBuilder2D& shape)
+{
+    const char* colors = image.parent().attribute("data-single-color-to-alpha").as_string();
+    unsigned int red, green, blue;
+    int read;
+    int maxColors = sizeof(ShapeData2D::singleColorToAlpha) / sizeof(ivec4);
+    for (int i = 0; i < maxColors && sscanf(colors, " #%2x%2x%2x%n", &red, &green, &blue, &read) == 3; i++) {
+        shape.singleColorToAlpha(red, green, blue);
+        colors += read;
+    }
+}
+
+static void svgImageColorToAlpha(pugi::xml_node image, ShapeBuilder2D& shape)
+{
+    unsigned int red, green, blue;
+    if (sscanf(image.parent().attribute("data-color-to-alpha").as_string(), " #%2x%2x%2x", &red, &green, &blue) == 3) {
+        shape.colorToAlpha(red, green, blue);
+    }
+}
+
+static void svgImageCropSquareCorners(pugi::xml_node image, float scale, ShapeBuilder2D& shape)
+{
+    float topLeft, topRight, bottomRight, bottomLeft;
+    if (sscanf(image.parent().attribute("data-crop-square-corners").as_string(), " %fpx %fpx %fpx %fpx",
+               &topLeft, &topRight, &bottomRight, &bottomLeft) == 4) {
+        shape.cropSquareCorners(topLeft / scale, topRight / scale, bottomLeft / scale, bottomRight / scale);
+    }
+}
+
 std::vector<ShapeData2D> Plugin::renderer_composition()
 {
     auto shapes = std::vector<ShapeData2D>();
@@ -1724,6 +1785,12 @@ std::vector<ShapeData2D> Plugin::renderer_composition()
         if (rotation == -90) shape.rotateToTheLeft();
         if (rotation == 90)  shape.rotateToTheRight();
         if (repeatAsBackground) shape.repeatAsBackground();
+        if (image.parent().attribute("data-invert-gray-scale-colors").as_bool()) shape.invertGrayScaleColors();
+        svgImageBorderRadius(image, scaleX, shape);
+        svgImageCropSquareCorners(image, scaleX, shape);
+        svgFadeBorderSize(svg, shape);
+        svgImageSingleColorToAlpha(image, shape);
+        svgImageColorToAlpha(image, shape);
 
         shapes.push_back(shape
                 .fromBottomScreen()
@@ -1731,13 +1798,7 @@ std::vector<ShapeData2D> Plugin::renderer_composition()
                 .withSize(sourceWidth, sourceHeight)
                 .placeAtCorner(corner)
                 .withMargin(marginLeft, marginTop, marginRight, marginBottom)
-                // TODO: fadeBorderSize
-                // TODO: invertGrayScaleColors
                 .mirror(svgImageMirror(image))
-                // TODO: cropSquareCorners
-                // TODO: squareBorderRadius
-                // TODO: colorToAlpha
-                // TODO: singleColorToAlpha
                 .sourceScale(scaleX, scaleY)
                 .opacity(opacity)
                 .hudScale(hudScale)
@@ -1819,19 +1880,19 @@ std::vector<ShapeData2D> Plugin::renderer_topScreen_2DShapes()
         if (rotation == -90) shape.rotateToTheLeft();
         if (rotation == 90)  shape.rotateToTheRight();
         if (repeatAsBackground) shape.repeatAsBackground();
+        if (image.parent().attribute("data-invert-gray-scale-colors").as_bool()) shape.invertGrayScaleColors();
+        svgImageBorderRadius(image, scaleX, shape);
+        svgImageCropSquareCorners(image, scaleX, shape);
+        svgFadeBorderSize(svg, shape);
+        svgImageSingleColorToAlpha(image, shape);
+        svgImageColorToAlpha(image, shape);
 
         shapes.push_back(shape
                 .fromPosition(sourceX, sourceY)
                 .withSize(sourceWidth, sourceHeight)
                 .placeAtCorner(corner)
                 .withMargin(marginLeft, marginTop, marginRight, marginBottom)
-                // TODO: fadeBorderSize
-                // TODO: invertGrayScaleColors
                 .mirror(svgImageMirror(image))
-                // TODO: cropSquareCorners
-                // TODO: squareBorderRadius
-                // TODO: colorToAlpha
-                // TODO: singleColorToAlpha
                 .sourceScale(scaleX, scaleY)
                 .opacity(opacity)
                 .hudScale(hudScale)
