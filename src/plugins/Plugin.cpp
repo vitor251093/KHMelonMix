@@ -1636,7 +1636,11 @@ std::vector<ShapeData2D> Plugin::renderer_composition()
     float aspectRatio = AspectRatio / (4.f / 3.f);
     float hudScale = (((float)UIScale) - 4) / 2 + 4;
 
-    for (pugi::xml_node svg : ui->child("svg").children("svg")) {
+    pugi::xml_node parent = ui->child("svg");
+    for (pugi::xml_node svg = parent.last_child(); svg; svg = svg.previous_sibling()) {
+        if (strcmp(svg.name(), "svg") != 0)
+            continue;
+
         pugi::xml_node image = svg.child("image") ? svg.child("image") : svg.child("g").child("image");
         if (std::string(image.attribute("href").as_string()) != "bottom-screen-2d.png") {
             continue;
@@ -1706,7 +1710,85 @@ std::vector<ShapeData2D> Plugin::renderer_composition()
 
 std::vector<ShapeData2D> Plugin::renderer_topScreen_2DShapes()
 {
-    return std::vector<ShapeData2D>();
+    auto shapes = std::vector<ShapeData2D>();
+
+    pugi::xml_document* ui = uiFile();
+    if (ui == nullptr) {
+        return shapes;
+    }
+
+    float aspectRatio = AspectRatio / (4.f / 3.f);
+    float hudScale = (((float)UIScale) - 4) / 2 + 4;
+
+    pugi::xml_node parent = ui->child("svg");
+    for (pugi::xml_node svg = parent.last_child(); svg; svg = svg.previous_sibling()) {
+        if (strcmp(svg.name(), "svg") != 0)
+            continue;
+
+        pugi::xml_node image = svg.child("image") ? svg.child("image") : svg.child("g").child("image");
+        if (std::string(image.attribute("href").as_string()) != "top-screen-2d.png") {
+            continue;
+        }
+
+        bool centerX = std::string(svg.attribute("x").as_string()) == "50%";
+        bool centerY = std::string(svg.attribute("y").as_string()) == "50%";
+        bool right = std::string(svg.attribute("x").as_string()) == "100%";
+        bool bottom = std::string(svg.attribute("y").as_string()) == "100%";
+        bool left = !right && !centerX;
+        bool top = !bottom && !centerY;
+        float width = svg.attribute("width").as_float();
+        float height = svg.attribute("height").as_float();
+
+        float translateX = 0, translateY = 0;
+        sscanf(svg.attribute("transform").as_string(), "translate(%f%*[ ,]%f", &translateX, &translateY);
+
+        bool hasPercentageX = centerX || right;
+        bool hasPercentageY = centerY || bottom;
+        float marginLeft   = hasPercentageX ? 0 : svg.attribute("x").as_float() + translateX;
+        float marginRight  = hasPercentageX ? -(translateX + (centerX ? (width / 2) : width)) : 0;
+        float marginTop    = hasPercentageY ? 0 : svg.attribute("y").as_float() + translateY;
+        float marginBottom = hasPercentageY ? -(translateY + (centerY ? (height / 2) : height)) : 0;
+
+        float scaleX = image.attribute("width").as_float(256) / 256;
+        float scaleY = image.attribute("height").as_float(192) / 192;
+
+        int sourceX = -image.attribute("x").as_float() / scaleX;
+        int sourceY = -image.attribute("y").as_float() / scaleY;
+
+        int corner = corner_TopLeft;
+        if (centerX && top    ) corner = corner_Top;
+        if (right   && top    ) corner = corner_TopRight;
+        if (right   && centerY) corner = corner_Right;
+        if (right   && bottom ) corner = corner_BottomRight;
+        if (centerX && bottom ) corner = corner_Bottom;
+        if (left    && bottom ) corner = corner_BottomLeft;
+        if (left    && centerY) corner = corner_Left;
+        if (centerX && centerY) corner = corner_Center;
+
+        float opacity = svg.attribute("opacity").as_float(1.0);
+
+        shapes.push_back(ShapeBuilder2D::square()
+                .fromPosition(sourceX, sourceY)
+                .withSize(width / scaleX, height / scaleY)
+                .placeAtCorner(corner)
+                .withMargin(marginLeft, marginTop, marginRight, marginBottom)
+                // TODO: fadeBorderSize
+                // TODO: invertGrayScaleColors
+                // TODO: repeatAsBackground
+                // TODO: rotateToTheLeft
+                // TODO: rotateToTheRight
+                // TODO: mirror
+                // TODO: cropSquareCorners
+                // TODO: squareBorderRadius
+                // TODO: colorToAlpha
+                // TODO: singleColorToAlpha
+                .sourceScale(scaleX, scaleY)
+                .opacity(opacity)
+                .hudScale(hudScale)
+                .build(aspectRatio));
+    }
+
+    return shapes;
 }
 
 std::vector<ShapeData3D> Plugin::renderer_topScreen_3DShapes()
