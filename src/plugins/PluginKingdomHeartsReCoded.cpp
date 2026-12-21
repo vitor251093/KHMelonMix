@@ -2149,6 +2149,11 @@ void PluginKingdomHeartsReCoded::applyTouchKeyMaskToTouchControls(u16* touchX, u
         return;
     }
 
+    _superApplyTouchKeyMaskToTouchControls(touchX, touchY, isTouching, TouchKeyMask, CameraSensitivity, true);
+    return;
+
+    // TODO: The code below is only working for the US ROM
+
     s16 rStrength = (s16)CameraSensitivity;
     s16 right = (s16)(((~TouchKeyMask) & 0xF) << rStrength);
     s16 left  = (s16)((((~TouchKeyMask) >> 4)  & 0xF) << rStrength);
