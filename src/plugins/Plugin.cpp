@@ -49,6 +49,12 @@
 #define RAM_SEARCH_READ(nds,addr) nds->ARM7Read8(addr)
 #endif
 
+#define case16(x) \
+    case ((x)+0x00): case ((x)+0x01): case ((x)+0x02): case ((x)+0x03): \
+    case ((x)+0x04): case ((x)+0x05): case ((x)+0x06): case ((x)+0x07): \
+    case ((x)+0x08): case ((x)+0x09): case ((x)+0x0A): case ((x)+0x0B): \
+    case ((x)+0x0C): case ((x)+0x0D): case ((x)+0x0E): case ((x)+0x0F)
+
 namespace Plugins
 {
 
@@ -1708,6 +1714,97 @@ static void svgImageCropSquareCorners(pugi::xml_node image, float scale, ShapeBu
     }
 }
 
+// Runs an Action Replay code. Example: data-condition="521C8710 00000007 D5000000 00000001", returning the output from datareg.
+// Based on AREngine::RunCheat, but it doesn't support write, counter and loop operations.
+static u32 evaluateARCode(melonDS::NDS* nds, const char* text)
+{
+    std::vector<u32> codeParts;
+    u32 codePart;
+    int read;
+    while (sscanf(text, " %x%n", &codePart, &read) == 1) {
+        codeParts.push_back(codePart);
+        text += read;
+    }
+
+    u32 offset = 0;
+    u32 datareg = 0;
+    u32 cond = 1;
+    u32 condstack = 0;
+
+    for (size_t codePartIndex = 0; codePartIndex + 1 < codeParts.size(); codePartIndex += 2) {
+        u32 a = codeParts[codePartIndex];
+        u32 b = codeParts[codePartIndex + 1];
+
+        u8 op = a >> 24;
+
+        if ((op < 0xD0 && op != 0xC5) || op > 0xD2)
+        {
+            if (!cond)
+            {
+                if ((op & 0xF0) == 0xE0)
+                {
+                    for (u32 i = 0; i < b; i += 8)
+                        codePartIndex += 2;
+                }
+
+                continue;
+            }
+        }
+
+        u32 addr = (a & 0x0FFFFFFF) ? (a & 0x0FFFFFFF) : offset;
+        if (op >= 0x30 && op < 0xB0) {
+            condstack = (condstack << 1) | cond;
+        }
+
+        switch (op) {
+            // 0x00, 0x10 and 0x20 write operators
+            case16(0x30): cond = (b >  nds->ARM7Read32(addr)) ? 1:0; break;
+            case16(0x40): cond = (b <  nds->ARM7Read32(addr)) ? 1:0; break;
+            case16(0x50): cond = (b == nds->ARM7Read32(addr)) ? 1:0; break;
+            case16(0x60): cond = (b != nds->ARM7Read32(addr)) ? 1:0; break;
+            case16(0x70): cond = ((b & 0xFFFF) >  (~(b >> 16) & nds->ARM7Read16(addr))) ? 1:0; break;
+            case16(0x80): cond = ((b & 0xFFFF) <  (~(b >> 16) & nds->ARM7Read16(addr))) ? 1:0; break;
+            case16(0x90): cond = ((b & 0xFFFF) == (~(b >> 16) & nds->ARM7Read16(addr))) ? 1:0; break;
+            case16(0xA0): cond = ((b & 0xFFFF) != (~(b >> 16) & nds->ARM7Read16(addr))) ? 1:0; break;
+            case16(0xB0): offset = nds->ARM7Read32((a & 0x0FFFFFFF) + offset); break;
+            // 0xC0 is a loop operator
+            // 0xC1, 0xC2, 0xC3 and 0xC4 are unsupported by melonDS
+            // 0xC5 is a counter operator
+            // 0xC6 is a write operator
+            // 0xC7 to 0xCF are unsupported by melonDS
+            case 0xD0: cond = condstack & 0x1; condstack >>= 1; break;
+            // 0xD1 and 0xD2 are loop operators
+            case 0xD3: offset = b; break;
+            case 0xD4:
+                switch (a & 0xFF)
+                {
+                    case 0x00: datareg += b; break;
+                    case 0x01: datareg |= b; break;
+                    case 0x02: datareg &= b; break;
+                    case 0x03: datareg ^= b; break;
+                    case 0x04: datareg = (b & 0xFF) > 31 ? 0 : datareg << (b & 0xFF); break;
+                    case 0x05: datareg = (b & 0xFF) > 31 ? 0 : datareg >> (b & 0xFF); break;
+                    case 0x06: datareg = ROR(datareg, b & 0x1F); break;
+                    case 0x07: datareg = (b & 0xFF) > 31 ? (((s32)datareg) >> 31) : (((s32)datareg) >> (b & 0xFF)); break;
+                    case 0x08: datareg *= b; break;
+                    default: return 0;
+                }
+                break;
+            case 0xD5: datareg = b; break;
+            // 0xD6, 0xD7 and 0xD8 are write operations
+            case 0xD9: datareg = nds->ARM7Read32(b + offset); break;
+            case 0xDA: datareg = nds->ARM7Read16(b + offset); break;
+            case 0xDB: datareg = nds->ARM7Read8(b + offset); break;
+            case 0xDC: offset += b; break;
+            // 0xDD, 0xDE and 0xDF are unsupported by melonDS
+            // 0xE0 to 0xFF are write operators
+            default: return 0;
+        }
+    }
+
+    return datareg;
+}
+
 std::vector<ShapeData2D> Plugin::renderer_composition()
 {
     auto shapes = std::vector<ShapeData2D>();
@@ -1727,6 +1824,10 @@ std::vector<ShapeData2D> Plugin::renderer_composition()
     pugi::xml_node parent = ui->child("svg");
     for (pugi::xml_node svg = parent.last_child(); svg; svg = svg.previous_sibling()) {
         if (strcmp(svg.name(), "svg") != 0)
+            continue;
+
+        const char* condition = svg.attribute("data-condition").as_string();
+        if (*condition && evaluateARCode(nds, condition) != 1)
             continue;
 
         pugi::xml_node image = svg.child("image") ? svg.child("image") : svg.child("g").child("image");
@@ -1823,6 +1924,10 @@ std::vector<ShapeData2D> Plugin::renderer_topScreen_2DShapes()
     pugi::xml_node parent = ui->child("svg");
     for (pugi::xml_node svg = parent.last_child(); svg; svg = svg.previous_sibling()) {
         if (strcmp(svg.name(), "svg") != 0)
+            continue;
+
+        const char* condition = svg.attribute("data-condition").as_string();
+        if (*condition && evaluateARCode(nds, condition) != 1)
             continue;
 
         pugi::xml_node image = svg.child("image") ? svg.child("image") : svg.child("g").child("image");
