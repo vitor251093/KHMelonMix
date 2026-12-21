@@ -2913,7 +2913,7 @@ CutsceneEntry* PluginKingdomHeartsReCoded::getInEngineCutsceneById(u32 cutsceneA
             char message[64];
             snprintf(message, sizeof(message), "Unknown in-engine cutscene address: 0x%08X", cutsceneAddressValue);
             printf("%s\n", message);
-            postMessageToOsd(message);
+            // postMessageToOsd(message);
         }
         _lastUnknownInEngineCutsceneAddress = cutsceneAddressValue;
     }
