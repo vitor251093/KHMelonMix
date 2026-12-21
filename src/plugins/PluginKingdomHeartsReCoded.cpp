@@ -2149,8 +2149,11 @@ void PluginKingdomHeartsReCoded::applyTouchKeyMaskToTouchControls(u16* touchX, u
         return;
     }
 
-    _superApplyTouchKeyMaskToTouchControls(touchX, touchY, isTouching, TouchKeyMask, CameraSensitivity, true);
-    return;
+    if (isEuropeCart() || isJapanCart())
+    {
+        _superApplyTouchKeyMaskToTouchControls(touchX, touchY, isTouching, TouchKeyMask, CameraSensitivity, true);
+        return;
+    }
 
     // TODO: The code below is only working for the US ROM
 
