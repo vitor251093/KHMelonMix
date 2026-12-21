@@ -62,6 +62,7 @@ u16 Plugin::BGM_INVALID_ID = 0xFFFF;
 
 void Plugin::onLoadROM() {
     loadBgmRedirections();
+    loadUIFiles();
 
     stopBackgroundMusic(0);
     _SoundtrackState = EMidiState::Stopped;
@@ -2012,23 +2013,56 @@ std::vector<ShapeData3D> Plugin::renderer_topScreen_3DShapes()
     return std::vector<ShapeData3D>();
 }
 
-std::string Plugin::uiFilePath(bool emptyIfFileNotFound) {
-    std::string filename = "game_scene_" + std::to_string(GameScene) + ".svg";
-    std::filesystem::path _assetsFolderPath = gameAssetsFolderPath();
-    std::filesystem::path fullPath = _assetsFolderPath / "ui" / filename;
-    if (!emptyIfFileNotFound || std::filesystem::exists(fullPath)) {
-        return fullPath.u8string();
+void Plugin::loadUIFiles() {
+    uiFiles.clear();
+
+    std::filesystem::path uiFolderPath = gameAssetsFolderPath() / "ui";
+    if (!std::filesystem::exists(uiFolderPath)) {
+        return;
+    }
+
+    std::vector<std::string> fileNames = Platform::ContentsOfFolder(uiFolderPath.string(), false, true);
+    std::sort(fileNames.begin(), fileNames.end());
+
+    for (const auto& fileName : fileNames) {
+        std::filesystem::path path = uiFolderPath / fileName;
+        if (path.extension() != ".svg") {
+            continue;
+        }
+
+        pugi::xml_document ui;
+        pugi::xml_parse_result result = ui.load_file(path.c_str());
+        if (!result) {
+            errorLog("UI file %s could not be parsed: %s", path.u8string().c_str(), result.description());
+            continue;
+        }
+
+        if (!*ui.child("svg").attribute("data-condition").as_string()) {
+            continue;
+        }
+
+        auto entry = uiFilesByPath.insert_or_assign(path.u8string(), std::move(ui)).first;
+        uiFiles.emplace_back(entry->first, &entry->second);
+    }
+}
+
+std::string Plugin::uiFilePath() {
+    for (const auto& [path, ui] : uiFiles) {
+        const char* condition = ui->child("svg").attribute("data-condition").as_string();
+        if (evaluateARCode(nds, condition) == 1) {
+            return path;
+        }
     }
 
     return "";
 }
 
 pugi::xml_document* Plugin::uiFile() {
-    std::string path = uiFilePath(false);
+    std::string path = uiFilePath();
 
-    auto cache = uiFilesCache.find(path);
-    if (cache == uiFilesCache.end()) {
-        cache = uiFilesCache.try_emplace(path).first;
+    auto cache = uiFilesByPath.find(path);
+    if (cache == uiFilesByPath.end()) {
+        cache = uiFilesByPath.try_emplace(path).first;
         if (std::filesystem::exists(std::filesystem::u8path(path))) {
             pugi::xml_parse_result result = cache->second.load_file(std::filesystem::u8path(path).c_str());
             if (!result) {

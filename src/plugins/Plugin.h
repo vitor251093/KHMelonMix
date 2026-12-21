@@ -214,7 +214,8 @@ public:
     virtual bool renderer_showOriginalUI() { return true; };
     virtual ThemeColor defaultThemeColor() { return {60, 60, 60}; };
 
-    std::string uiFilePath(bool emptyIfFileNotFound);
+    void loadUIFiles();
+    std::string uiFilePath();
     pugi::xml_document* uiFile();
 
     bool togglePause();
@@ -518,7 +519,8 @@ protected:
     bool _LastTouchScreenMovementWasByPlugin = false;
 
     std::map<std::string, TextureEntry> texturesIndex;
-    std::map<std::string, pugi::xml_document> uiFilesCache;
+    std::map<std::string, pugi::xml_document> uiFilesByPath;
+    std::vector<std::pair<std::string, pugi::xml_document*>> uiFiles;
 
     int _APressCount = 0;
     int _StartPressCount = 0;
