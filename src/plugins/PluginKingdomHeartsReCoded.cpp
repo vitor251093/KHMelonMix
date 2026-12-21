@@ -2881,9 +2881,9 @@ CutsceneEntry* PluginKingdomHeartsReCoded::getMobiCutsceneByAddress(u32 cutscene
     }
 
     CutsceneEntry* cutscene1 = nullptr;
-    for (CutsceneEntry* entry = &Cutscenes[0]; entry->usAddress; entry++) {
-        if (getCutsceneAddress(entry) == cutsceneAddressValue) {
-            cutscene1 = entry;
+    for (CutsceneEntry& entry : Cutscenes) {
+        if (getCutsceneAddress(&entry) == cutsceneAddressValue) {
+            cutscene1 = &entry;
         }
     }
 
@@ -2900,9 +2900,9 @@ CutsceneEntry* PluginKingdomHeartsReCoded::getInEngineCutsceneById(u32 cutsceneA
     CutsceneEntry* cutscene1 = nullptr;
     if (isInEngineCutsceneGameScene())
     {
-        for (CutsceneEntry* entry = &Dialogues[0]; entry->usAddress; entry++) {
-            if (getCutsceneAddress(entry) == cutsceneAddressValue) {
-                cutscene1 = entry;
+        for (CutsceneEntry& entry : Dialogues) {
+            if (getCutsceneAddress(&entry) == cutsceneAddressValue) {
+                cutscene1 = &entry;
             }
         }
 

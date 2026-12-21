@@ -2782,9 +2782,9 @@ CutsceneEntry* PluginKingdomHeartsDays::getMobiCutsceneByAddress(u32 cutsceneAdd
     }
 
     CutsceneEntry* cutscene1 = nullptr;
-    for (CutsceneEntry* entry = &Cutscenes[0]; entry->usAddress; entry++) {
-        if (getCutsceneAddress(entry) == cutsceneAddressValue - cutscenesAddressOffset) {
-            cutscene1 = entry;
+    for (CutsceneEntry& entry : Cutscenes) {
+        if (getCutsceneAddress(&entry) == cutsceneAddressValue - cutscenesAddressOffset) {
+            cutscene1 = &entry;
         }
     }
 
@@ -2798,9 +2798,9 @@ CutsceneEntry* PluginKingdomHeartsDays::getInEngineCutsceneById(u32 cutsceneAddr
     }
 
     CutsceneEntry* cutscene1 = nullptr;
-    for (CutsceneEntry* entry = &Dialogues[0]; entry->usAddress; entry++) {
-        if (getCutsceneAddress(entry) == cutsceneAddressValue) {
-            cutscene1 = entry;
+    for (CutsceneEntry& entry : Dialogues) {
+        if (getCutsceneAddress(&entry) == cutsceneAddressValue) {
+            cutscene1 = &entry;
         }
     }
 
