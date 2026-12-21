@@ -133,7 +133,7 @@ DefaultList<bool> DefaultBools =
     {"3D.Soft.Threaded", true},
     {"3D.GL.HiresCoordinates", true},
     {"LimitFPS", true},
-    {"Instance*.Window*.ShowOSD", true},
+    {"Instance*.Window*.ShowOSD", false},
     {"Instance*.Window*.FullscreenBorderless", false},
     {"Emu.DirectBoot", true},
     {"Mouse.Hide", true},
