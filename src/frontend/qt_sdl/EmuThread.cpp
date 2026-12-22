@@ -321,6 +321,8 @@ void EmuThread::run()
                 printf("Loading plugin %s for game code %u\n", typeid(*emuInstance->plugin).name(), gamecode);
             }
 
+            emuInstance->plugin->isEmulatorPaused = emuStatus == emuStatus_Paused;
+
             emuInstance->plugin->applyTouchKeyMaskToTouchControls(&emuInstance->touchX,
                 &emuInstance->touchY, &emuInstance->isTouching, emuInstance->touchInputMask);
             emuInstance->plugin->applyHotkeyToInputMaskOrTouchControls(&emuInstance->inputMask, &emuInstance->touchX,

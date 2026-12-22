@@ -414,7 +414,7 @@ bool Plugin::_superApplyHotkeyToInputMask(u32* InputMask, u32* HotkeyMask, u32* 
         *InputMask |= BTN_A | BTN_START | BTN_UP | BTN_DOWN;
     }
 
-    if (isPauseMenuGameScene()) {
+    if (isPauseMenuGameScene() && !isEmulatorPaused) {
         const u32 BTN_A    = (1 << 0);
         const u32 BTN_B    = (1 << 1);
         const u32 BTN_UP   = (1 << 6);

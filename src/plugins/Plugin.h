@@ -220,6 +220,8 @@ public:
 
     bool togglePause();
 
+    bool isEmulatorPaused = false;
+
     std::vector<const char*> customKeyMappingNames = {};
     std::vector<const char*> customKeyMappingLabels = {};
     int customKeyIndexByName(const char* expectedName) {
