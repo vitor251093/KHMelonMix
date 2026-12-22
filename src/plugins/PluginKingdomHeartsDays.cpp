@@ -203,7 +203,7 @@ enum
 
 enum
 {
-    gameSceneState_showHud,
+    gameSceneState_adapt2DHud,
     gameSceneState_dialogVisible,
     gameSceneState_dialogPortraitLabelVisible,
     gameSceneState_showMinimap,
@@ -216,7 +216,10 @@ enum
     gameSceneState_loadScreenDeletePrompt,
     gameSceneState_bottomScreenSora,
     gameSceneState_bottomScreenCutscene,
-    gameSceneState_topScreenCutscene
+    gameSceneState_topScreenCutscene,
+    gameSceneState_adapt3DHud,
+    gameSceneState_hide3DHud,
+    gameSceneState_hideHeartCounter
 };
 
 enum
@@ -936,7 +939,7 @@ std::vector<ShapeData2D> PluginKingdomHeartsDays::renderer_composition()
                 renderer_composition_component_bottomMissionInformation(&shapes, aspectRatio, hudScale);
             }
 
-            if ((GameSceneState & (1 << gameSceneState_showHud)) > 0)
+            if ((GameSceneState & (1 << gameSceneState_adapt2DHud)) > 0)
             {
                 bool showMinimap = (GameSceneState & (1 << gameSceneState_showMinimap)) > 0;
                 if (showMinimap) {
@@ -1379,7 +1382,7 @@ std::vector<ShapeData2D> PluginKingdomHeartsDays::renderer_topScreen_2DShapes() 
                 return shapes;
             }
 
-            if ((GameSceneState & (1 << gameSceneState_showHud)) > 0)
+            if ((GameSceneState & (1 << gameSceneState_adapt2DHud)) > 0)
             {
                 // item notification and timer (left side of the screen)
                 shapes.push_back(ShapeBuilder2D::square()
@@ -1515,7 +1518,7 @@ std::vector<ShapeData3D> PluginKingdomHeartsDays::renderer_topScreen_3DShapes() 
         case gameScene_Tutorial:
         case gameScene_InGameWithMap:
         case gameScene_InGameWithDouble3D:
-            if ((gameSceneState & (1 << gameSceneState_showHud)) > 0)
+            if ((gameSceneState & (1 << gameSceneState_adapt3DHud)) > 0)
             {
                 // aim
                 shapes.push_back(ShapeBuilder3D::square()
@@ -1559,9 +1562,10 @@ std::vector<ShapeData3D> PluginKingdomHeartsDays::renderer_topScreen_3DShapes() 
                         .hudScale(UIScale)
                         .negatePolygonAttributes(34144384) // rain
                         .negatePolygonAttributes(34799744) // rain
+                        .hide((gameSceneState & (1 << gameSceneState_hideHeartCounter)) > 0)
                         .build(aspectRatio));
             }
-            else
+            if ((gameSceneState & (1 << gameSceneState_hide3DHud)) > 0)
             {
                 // no HUD
                 shapes.push_back(ShapeBuilder3D::square()
@@ -1615,7 +1619,8 @@ int PluginKingdomHeartsDays::renderer_gameSceneState() {
         case gameScene_InGameWithDouble3D:
             if (ShouldShowBottomScreen) {
                 state |= (1 << gameSceneState_bottomScreenSora);
-                state |= (1 << gameSceneState_showHud);
+                state |= (1 << gameSceneState_adapt2DHud);
+                state |= (1 << gameSceneState_adapt3DHud);
                 break;
             }
 
@@ -1648,7 +1653,8 @@ int PluginKingdomHeartsDays::renderer_gameSceneState() {
 
                 if (_isMissionInformationVisibleOnTopScreen) {
                     state |= (1 << gameSceneState_topScreenMissionInformationVisible);
-
+                    state |= (1 << gameSceneState_adapt3DHud);
+                    state |= (1 << gameSceneState_hideHeartCounter);
                     break;
                 }
 
@@ -1658,14 +1664,15 @@ int PluginKingdomHeartsDays::renderer_gameSceneState() {
 
                 if (_isCutsceneFromChallengeMissionVisible) {
                     state |= (1 << gameSceneState_cutsceneFromChallengeMission);
-
                     break;
                 }
 
-                if (!HideAllHUD) {
-                    if (isCharacterControllable || GameScene == gameScene_InGameWithDouble3D) {
-                        state |= (1 << gameSceneState_showHud);
-                    }
+                if (!HideAllHUD && (isCharacterControllable || GameScene == gameScene_InGameWithDouble3D)) {
+                    state |= (1 << gameSceneState_adapt2DHud);
+                    state |= (1 << gameSceneState_adapt3DHud);
+                }
+                else {
+                    state |= (1 << gameSceneState_hide3DHud);
                 }
 
                 if (GameScene == gameScene_InGameWithMap && _isMinimapVisible) {

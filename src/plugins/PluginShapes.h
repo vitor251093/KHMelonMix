@@ -751,6 +751,12 @@ public:
         shapeData.effects |= 0x2;
         return *this;
     }
+    ShapeBuilder3D& hide(bool shouldHide) {
+        if (shouldHide) {
+            shapeData.effects |= 0x2;
+        }
+        return *this;
+    }
     ShapeBuilder3D& logger() {
         shapeData.effects |= 0x4;
         return *this;
